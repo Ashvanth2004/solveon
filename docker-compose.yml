@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: solveon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-solveon}
+      POSTGRES_USER: ${DB_USER:-solveon_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-solveon_dev_password_change_me}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - solveon_pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-solveon_user} -d ${DB_NAME:-solveon}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: solveon-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-solveon}
+      DB_USER: ${DB_USER:-solveon_user}
+      DB_PASSWORD: ${DB_PASSWORD:-solveon_dev_password_change_me}
+      JWT_SECRET: ${JWT_SECRET:-solveon-local-dev-jwt-secret-key-minimum-32-chars-2026}
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:5174,http://localhost:3000
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    volumes:
+      - solveon_uploads:/app/uploads
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: solveon-ollama
+    profiles: ["ai"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - solveon_ollama:/root/.ollama
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: solveon-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  solveon_pgdata:
+  solveon_uploads:
+  solveon_ollama:

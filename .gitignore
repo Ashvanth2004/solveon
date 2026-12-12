@@ -1,0 +1,22 @@
+# Dependencies & build outputs
+node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+backend/target/
+backend/uploads/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
